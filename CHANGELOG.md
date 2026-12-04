@@ -14,6 +14,10 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Fixed
+
+- fix panic in `CellIndex::compact` on 32-bit
+
 ## [0.11.2] - 2026-12-12
 
 ### Changed
