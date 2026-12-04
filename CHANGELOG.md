@@ -14,6 +14,10 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Changed
+
+- Speed up floating-point code on `wasm32` (`fma` and `round`).
+
 ### Fixed
 
 - fix panic in `CellIndex::compact` on 32-bit
