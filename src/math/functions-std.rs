@@ -45,10 +45,35 @@ pub fn sqrt(x: f64) -> f64 {
 
 #[inline]
 pub const fn round(x: f64) -> f64 {
-    x.round()
+    // wasm32 has no round-half-away-from-zero instruction, so `f64::round`
+    // becomes a libm call. `trunc` is native and `x - trunc(x)` is exact, so
+    // this returns the same value for every input.
+    #[cfg(target_arch = "wasm32")]
+    {
+        let t = x.trunc();
+        if (x - t).abs() >= 0.5 {
+            t + 1_f64.copysign(x)
+        } else {
+            t
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        x.round()
+    }
 }
 
 #[inline]
 pub const fn mul_add(a: f64, b: f64, c: f64) -> f64 {
-    a.mul_add(b, c)
+    // wasm32 has no scalar FMA: `f64::mul_add` falls back to a software fma
+    // built on 128-bit integer math, which dominated `LatLng::to_cell`.
+    #[cfg(target_arch = "wasm32")]
+    #[expect(clippy::suboptimal_flops, reason = "no hardware FMA on wasm32")]
+    {
+        a * b + c
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        a.mul_add(b, c)
+    }
 }
