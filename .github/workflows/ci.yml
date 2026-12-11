@@ -56,21 +56,14 @@ jobs:
         run: rustup update stable
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
-      - name: Install rust-covfix
-        uses: actions-rs/install@v0.1
-        with:
-          crate: rust-covfix
-          version: 0.2.1
-          use-tool-cache: true
       - name: Generate test result and coverage report
         run: |
           cargo llvm-cov --features std,geo,serde,typed_floats --workspace --lcov --output-path lcov.info;
-          rust-covfix -o lcov-fixed.info lcov.info
       - name: Upload to Codecov
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./lcov-fixed.info
+          files: ./lcov.info
           fail_ci_if_error: true
 
   publish-dry-run:
