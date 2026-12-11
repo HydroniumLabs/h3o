@@ -14,6 +14,11 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Changed
+
+- bump `geo` to 0.34
+- bump dev-dependencies
+
 ## [0.11.1] - 2026-11-02
 
 ### Added

@@ -1,6 +1,6 @@
 [package]
 name = "h3o"
-version = "0.11.1"
+version = "0.11.2"
 authors = ["Sylvain Laperche <sylvain.laperche@gmail.com>"]
 edition = "2024"
 description = "A Rust implementation of the H3 geospatial indexing system."
@@ -36,7 +36,7 @@ ahash = { version = "0.8", optional = true, default-features = false, features =
 arbitrary = { version = "1.0", optional = true, default-features = false }
 either = { version = "1.0", default-features = false }
 float_eq = { version = "1.0", default-features = false }
-geo = { version = "0.33", optional = true, default-features = false }
+geo = { version = "0.34", optional = true, default-features = false }
 geo-traits = { version = "0.3", optional = true, default-features = false }
 h3o-bit = { version = "0.1", default-features = false }
 libm = { version = "0.2", default-features = false }
@@ -47,7 +47,8 @@ serde_repr = { version = "0.1", optional = true, default-features = false }
 typed_floats = { version = "1.0", optional = true, default-features = false }
 
 [dev-dependencies]
-approx = { version = "0.5", default-features = false }
+# Need this constraint to stay compatible with geo.
+approx = { version = "< 0.6", default-features = false }
 criterion = { version = "0.8", default-features = false, features = ["plotters", "cargo_bench_support", "html_reports"] }
 geojson = { version = "1.0", default-features = false, features = ["geo-types"] }
 h3ron-h3-sys = { version = "0.17", default-features = false }
