@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install Rust
         run: rustup update stable
       - name: Check compilation errors
@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install rustfmt
         run: rustup update nightly && rustup component add rustfmt --toolchain nightly
       - name: Check formatting errors
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install Clippy
         run: rustup update stable && rustup component add clippy
       - name: Check lint errors
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install Rust toolchain
         run: rustup update stable
       - name: Check documentation errors
@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install Rust toolchain
         run: rustup update stable
       - name: Install cargo-llvm-cov
@@ -67,7 +67,7 @@ jobs:
           cargo llvm-cov --features std,geo,serde,typed_floats --workspace --lcov --output-path lcov.info;
           rust-covfix -o lcov-fixed.info lcov.info
       - name: Upload to Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./lcov-fixed.info
@@ -78,7 +78,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install Rust toolchain
         run: rustup update stable
       - run: cargo publish --dry-run
@@ -88,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Install Rust toolchain
         run: rustup update stable && rustup target add thumbv7em-none-eabihf
       - run: cargo build --target=thumbv7em-none-eabihf --no-default-features
