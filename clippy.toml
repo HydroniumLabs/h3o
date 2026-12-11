@@ -6,3 +6,6 @@
 enum-variant-size-threshold = 128
 
 allow-unwrap-in-tests = true
+
+# Some crates are still on syn 2.x
+allowed-duplicate-crates = ["syn"]
