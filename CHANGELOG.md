@@ -14,6 +14,11 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Changed
+
+- faster cell centers and boundaries: the inverse gnomonic projection no
+  longer uses trigonometry.
+
 ## [0.11.2] - 2026-12-12
 
 ### Changed

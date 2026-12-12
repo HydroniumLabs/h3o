@@ -298,6 +298,7 @@ const NUM_PENTAGONS: u8 = 12;
 const DEFAULT_CELL_INDEX: u64 = 0x0800_1fff_ffff_ffff;
 
 // 2π
+#[cfg(feature = "geo")]
 const TWO_PI: f64 = 2. * core::f64::consts::PI;
 
 // -----------------------------------------------------------------------------
