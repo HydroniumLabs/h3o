@@ -14,6 +14,8 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+## [0.11.2] - 2026-12-12
+
 ### Changed
 
 - bump `geo` to 0.34
