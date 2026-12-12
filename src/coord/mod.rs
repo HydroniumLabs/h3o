@@ -23,8 +23,6 @@ pub use vec3d::Vec3d;
 use face_projection::FaceProjection;
 use vec2d::Vec2d;
 
-use crate::TWO_PI;
-
 // -----------------------------------------------------------------------------
 
 /// Threshold epsilon.
@@ -42,6 +40,10 @@ const INV_RES0_U_GNOMONIC: f64 = 2.618033988749896;
 ///
 /// `asin(sqrt(3/28))`
 const AP7_ROT_RADS: f64 = 0.3334731722518321_f64;
+/// `cos(AP7_ROT_RADS)`, i.e. `5/√28`.
+const COS_AP7_ROT: f64 = 0.944911182523068_f64;
+/// `sin(AP7_ROT_RADS)`, i.e. `√(3/28)`.
+const SIN_AP7_ROT: f64 = 0.32732683535398854_f64;
 
 /// √3/2
 const SQRT3_2: f64 = 0.8660254037844386_f64;
@@ -87,17 +89,3 @@ const INV_SQRT7_POWERS: &[f64] = &[
     0.0000004589492874193903,
     0.00000017346652555743034,
 ];
-
-// -----------------------------------------------------------------------------
-
-/// Normalizes radians to a value between 0 and 2π.
-pub fn to_positive_angle(mut angle: f64) -> f64 {
-    if angle < 0. {
-        angle += TWO_PI;
-    } else if angle >= TWO_PI {
-        angle -= TWO_PI;
-    }
-    debug_assert!((0.0..=TWO_PI).contains(&angle), "{angle}");
-
-    angle
-}
