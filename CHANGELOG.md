@@ -14,6 +14,11 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Changed
+
+- Speed up floating-point code on `wasm32` by avoiding software `fma` and `round`
+  (`LatLng::to_cell` is about twice as fast).
+
 ## [0.11.2] - 2026-12-12
 
 ### Changed
