@@ -141,20 +141,30 @@ impl FaceIJK {
         let possible_overage = base_cell.is_pentagon()
             || (resolution != Resolution::Zero || fijk.coord != ZERO);
 
-        for res in Resolution::range(Resolution::One, resolution) {
-            if res.is_class3() {
-                // Class III == rotate CCW.
-                fijk.coord = fijk.coord.down_aperture7::<{ CCW }>();
-            } else {
-                // Class II == rotate CW.
-                fijk.coord = fijk.coord.down_aperture7::<{ CW }>();
-            }
-
-            // SAFETY: loop upper bound is the index resolution.
-            let direction =
-                Direction::new_unchecked(bits::get_direction(bits, res));
-            fijk.coord = fijk.coord.neighbor(direction);
+        if resolution == Resolution::Zero {
+            return (fijk, possible_overage);
         }
+
+        // Walking down the digits is linear (see `DIGIT_IJK`): sum what the
+        // base cell and each digit add at `resolution`, then normalize once.
+        let table = &DIGIT_IJK[usize::from(resolution)];
+        let home = fijk.coord;
+        let mut acc = [0; 3];
+        for (axis, value) in [(4, home.i()), (2, home.j()), (1, home.k())] {
+            for (sum, unit) in acc.iter_mut().zip(table[0][axis]) {
+                *sum += value * unit;
+            }
+        }
+        // Every digit, unused ones included: those add nothing.
+        for (digit, row) in table.iter().enumerate().skip(1) {
+            let offset = 3 * (usize::from(h3o_bit::MAX_RESOLUTION) - digit);
+            let direction = usize::try_from((bits >> offset) & 0b111)
+                .expect("3-bit direction");
+            for (sum, delta) in acc.iter_mut().zip(row[direction]) {
+                *sum += delta;
+            }
+        }
+        fijk.coord = CoordIJK::new(acc[0], acc[1], acc[2]).normalize();
 
         (fijk, possible_overage)
     }
@@ -583,6 +593,68 @@ fn directions_bits_from_ijk(
 
 // -----------------------------------------------------------------------------
 
+/// `DIGIT_IJK[n][r][d]`: what digit `d` at resolution `r` adds to the `IJK`
+/// coordinates of a cell at resolution `n`.
+///
+/// Going one resolution down is linear (`down_aperture7`), and so is moving to
+/// a neighbor, while normalizing only removes multiples of `(1, 1, 1)`, which
+/// both preserve. So the coordinates of a cell are the sum of what its base
+/// cell and each of its digits add, normalized once.
+///
+/// Row `r = 0` holds the unit axes `I` (4), `J` (2) and `K` (1) at resolution
+/// `n`, for the base cell's home coordinates. Digits past `n`, the center
+/// digit (0) and unused ones (7) add nothing.
+static DIGIT_IJK: [[[[i32; 3]; 8]; 16]; 16] = build_digit_ijk();
+
+#[expect(
+    clippy::large_stack_arrays,
+    reason = "only evaluated at compile time, into a static"
+)]
+#[expect(clippy::cast_sign_loss, reason = "safe because `d` is in [1; 6]")]
+const fn build_digit_ijk() -> [[[[i32; 3]; 8]; 16]; 16] {
+    let mut table = [[[[0; 3]; 8]; 16]; 16];
+    let mut n = 0;
+    while n < 16 {
+        let mut r = 0;
+        while r <= n {
+            let mut d = 1;
+            while d < 7 {
+                let mut ijk = [(d >> 2) & 1, (d >> 1) & 1, d & 1];
+                let mut res = r + 1;
+                while res <= n {
+                    // Class III == rotate CCW, Class II == rotate CW.
+                    ijk = const_down_aperture7(ijk, res % 2 == 1);
+                    res += 1;
+                }
+                table[n][r][d as usize] = ijk;
+                d += 1;
+            }
+            r += 1;
+        }
+        n += 1;
+    }
+    table
+}
+
+/// `CoordIJK::down_aperture7`, usable in constants.
+const fn const_down_aperture7([i, j, k]: [i32; 3], ccw: bool) -> [i32; 3] {
+    let ijk = if ccw {
+        [3 * i + j, 3 * j + k, i + 3 * k]
+    } else {
+        [3 * i + k, i + 3 * j, j + 3 * k]
+    };
+    let mut min = ijk[0];
+    if ijk[1] < min {
+        min = ijk[1];
+    }
+    if ijk[2] < min {
+        min = ijk[2];
+    }
+    [ijk[0] - min, ijk[1] - min, ijk[2] - min]
+}
+
+// -----------------------------------------------------------------------------
+
 /// Overage type.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum Overage {
@@ -996,3 +1068,7 @@ const FACE_IJK_BASE_CELLS: [[[[Rotation; 3]; 3]; 3]; NUM_ICOSA_FACES] = [
         ]
     ]
 ];
+
+#[cfg(test)]
+#[path = "./faceijk_tests.rs"]
+mod tests;
