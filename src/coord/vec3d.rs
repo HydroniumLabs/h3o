@@ -1,6 +1,6 @@
 use super::{
-    AP7_ROT_RADS, EPSILON, FaceIJK, INV_SQRT7_POWERS, RES0_U_GNOMONIC, Vec2d,
-    to_positive_angle,
+    COS_AP7_ROT, EPSILON, FaceIJK, INV_SQRT7_POWERS, RES0_U_GNOMONIC,
+    SIN_AP7_ROT, Vec2d,
 };
 use crate::{
     CellIndex, Face, LatLng, Resolution, face,
@@ -61,48 +61,34 @@ impl Vec3d {
             return face::CENTER_POINT[face];
         }
 
-        // Scale for current resolution length `u`.
-        let mut scale = INV_SQRT7_POWERS[usize::from(resolution)];
-
-        // Scale accordingly if this is a substrate grid.
-        if is_substrate {
-            scale *= ONE_THIRD;
+        // Scale from `hex2d` units at `resolution` to the face's gnomonic
+        // plane, where the gnomonic distance `tan(r)` is a plain length.
+        let mut scale =
+            INV_SQRT7_POWERS[usize::from(resolution)] * RES0_U_GNOMONIC;
+        let (cii_x, cii_y) = if is_substrate {
             // Substrate grid are always adjusted to the next class II.
             debug_assert!(!resolution.is_class3());
-        }
-
-        // Gnomonic radius: q = r * scale * RES0_U_GNOMONIC.
-        // Instead of r = atan(q) followed by sincos(r), use the identities
-        //     cos(atan(q)) = 1/√(1+q²)
-        //     sin(atan(q)) = q/√(1+q²)
-        // => cheaper to compute.
-        let q = r * scale * RES0_U_GNOMONIC;
-        if q < EPSILON {
-            return face::CENTER_POINT[face];
-        }
-        let inv_hyp = 1. / sqrt(mul_add(q, q, 1.));
-        let cos_r = inv_hyp;
-        let sin_r = q * inv_hyp;
-
-        let theta = {
-            let mut theta = atan2(value.y, value.x);
-
-            // Adjust theta for Class III.
-            // If a substrate grid, then it's already adjusted for Class III.
-            if !is_substrate && resolution.is_class3() {
-                theta = to_positive_angle(theta + AP7_ROT_RADS);
-            }
-
-            // Find `theta` as an azimuth.
-            to_positive_angle(face::AXES_AZ_RADS_CII[face] - theta)
+            scale *= ONE_THIRD;
+            (value.x, value.y)
+        } else if resolution.is_class3() {
+            // Rotate Class III axes onto Class II ones.
+            (
+                mul_add(COS_AP7_ROT, value.x, -SIN_AP7_ROT * value.y),
+                mul_add(SIN_AP7_ROT, value.x, COS_AP7_ROT * value.y),
+            )
+        } else {
+            (value.x, value.y)
         };
-        let center = face::CENTER_POINT[face];
+        let (plane_x, plane_y) = (cii_x * scale, cii_y * scale);
 
-        // Now find the point at `(r,theta)` from the face center
-        let (north, east) = center.tangent_basis();
-        let (sin_t, cos_t) = sin_cos(theta);
-        let dir = linear_combination(cos_t, &north, sin_t, &east);
-        let mut res = linear_combination(cos_r, &center, sin_r, &dir);
+        // The point of the face's tangent plane, back onto the sphere: the
+        // inverse gnomonic projection, without trigonometry.
+        let center = face::CENTER_POINT[face];
+        let [e1, e2] = &face::PLANE_AXES[face];
+        let mut res = linear_combination(plane_x, e1, plane_y, e2);
+        res.x += center.x;
+        res.y += center.y;
+        res.z += center.z;
         res.normalize();
 
         res
