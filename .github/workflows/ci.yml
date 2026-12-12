@@ -85,3 +85,19 @@ jobs:
       - name: Install Rust toolchain
         run: rustup update stable && rustup target add thumbv7em-none-eabihf
       - run: cargo build --target=thumbv7em-none-eabihf --no-default-features
+
+  test-32bit:
+    name: Test (32-bit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Install Rust toolchain
+        run: rustup update stable && rustup target add i686-unknown-linux-gnu
+      - name: Install 32-bit system dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib
+      - name: Run unit tests
+        run: cargo test --target i686-unknown-linux-gnu --all-features
