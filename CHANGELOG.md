@@ -14,6 +14,11 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Changed
+
+- cell decoding no longer slows down with resolution: `LatLng::from(CellIndex)`
+  is up to 45% faster at res 15, edge boundaries up to 30%.
+
 ## [0.11.2] - 2026-12-12
 
 ### Changed
