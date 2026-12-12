@@ -17,7 +17,7 @@ use crate::{
 };
 use core::{
     cmp, fmt,
-    ops::{Add, MulAssign, Sub},
+    ops::{Add, AddAssign, Mul, MulAssign, Sub},
 };
 
 const ONE_SEVENTH: f64 = 0.14285714285714285714285714285714285;
@@ -176,22 +176,25 @@ impl CoordIJK {
         Self::new(round(i) as i32, round(j) as i32, 0).checked_normalize()
     }
 
-    /// Returns the normalized `IJK` coordinates of the hex centered on the
-    /// indicated hex at the next finer aperture 7 resolution.
+    /// Returns the `IJK` coordinates of the hex centered on the indicated hex
+    /// at the next finer aperture 7 resolution.
+    ///
+    /// XXX: the returned value is NOT normalized.
     #[inline]
-    pub fn down_aperture7<const CCW: bool>(&self) -> Self {
-        // Resolution `r` unit vectors in resolution `r+1`.
-        let (mut i_vec, mut j_vec, mut k_vec) = if CCW {
-            (Self::new(3, 0, 1), Self::new(1, 3, 0), Self::new(0, 1, 3))
+    pub const fn down_aperture7<const CCW: bool>(&self) -> Self {
+        if CCW {
+            Self::new(
+                3 * self.i + self.j,
+                3 * self.j + self.k,
+                self.i + 3 * self.k,
+            )
         } else {
-            (Self::new(3, 1, 0), Self::new(0, 3, 1), Self::new(1, 0, 3))
-        };
-
-        i_vec *= self.i;
-        j_vec *= self.j;
-        k_vec *= self.k;
-
-        (i_vec + j_vec + k_vec).normalize()
+            Self::new(
+                3 * self.i + self.k,
+                self.i + 3 * self.j,
+                self.j + 3 * self.k,
+            )
+        }
     }
 
     /// Returns the normalized `IJK` coordinates of the hex centered on the
@@ -250,6 +253,14 @@ impl Add for CoordIJK {
     }
 }
 
+impl AddAssign for CoordIJK {
+    fn add_assign(&mut self, other: Self) {
+        self.i += other.i;
+        self.j += other.j;
+        self.k += other.k;
+    }
+}
+
 impl Sub for CoordIJK {
     type Output = Self;
 
@@ -258,6 +269,18 @@ impl Sub for CoordIJK {
             i: self.i - other.i,
             j: self.j - other.j,
             k: self.k - other.k,
+        }
+    }
+}
+
+impl Mul<i32> for CoordIJK {
+    type Output = Self;
+
+    fn mul(self, rhs: i32) -> Self::Output {
+        Self {
+            i: self.i * rhs,
+            j: self.j * rhs,
+            k: self.k * rhs,
         }
     }
 }

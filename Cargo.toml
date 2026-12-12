@@ -52,6 +52,7 @@ approx = { version = "< 0.6", default-features = false }
 criterion = { version = "0.8", default-features = false, features = ["plotters", "cargo_bench_support", "html_reports"] }
 geojson = { version = "1.0", default-features = false, features = ["geo-types"] }
 h3ron-h3-sys = { version = "0.17", default-features = false }
+rand = { version = "0.10", default-features = false, features = ["thread_rng"] }
 
 [[bin]]
 name = "average_edge_length"

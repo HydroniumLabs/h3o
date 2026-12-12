@@ -141,20 +141,87 @@ impl FaceIJK {
         let possible_overage = base_cell.is_pentagon()
             || (resolution != Resolution::Zero || fijk.coord != ZERO);
 
-        for res in Resolution::range(Resolution::One, resolution) {
-            if res.is_class3() {
-                // Class III == rotate CCW.
-                fijk.coord = fijk.coord.down_aperture7::<{ CCW }>();
-            } else {
-                // Class II == rotate CW.
-                fijk.coord = fijk.coord.down_aperture7::<{ CW }>();
-            }
-
-            // SAFETY: loop upper bound is the index resolution.
-            let direction =
-                Direction::new_unchecked(bits::get_direction(bits, res));
-            fijk.coord = fijk.coord.neighbor(direction);
+        if resolution == Resolution::Zero {
+            return (fijk, possible_overage);
         }
+
+        // The formula to compute the `FaceIJK` from a cell index is:
+        //     coord(res+1) = M(res) * coord(res) + dir(res)
+        //
+        // Where:
+        // - `coord(res)` is the current IJK coordinate.
+        // - `M(res)` is the aperture-7 transformation matrix
+        //   => M(CW) for class II resolution, M(CCW) for class III
+        // - `dir(res)` is the direction vector associated with the digit at
+        //   resolution `res`
+        //
+        // The two transformation matrices commute and their product is 7I.
+        // => A pair of transformations can be replaced by a multiplication by a
+        // power of 7.
+        //
+        // Let's define `A` as the CCW aperture matrix and `B` as the CW one and
+        // check some examples:
+        //
+        // With a res 4 cell (class II)
+        //     |   Digit     | Transformations | Weight  | Leftover
+        //     ----------------------------------------------------
+        //     | base cell   | BA-BA           |   7^2   |
+        //     ----------------------------------------------------
+        //     | direction 1 | BA-B            |   7^1   | B
+        //     | direction 2 | BA              |   7^1   |
+        //     | direction 3 | B               |   7^0   | B
+        //     | direction 4 | 1               |   7^0   |
+        //
+        // With a res 3 cell (class III)
+        //     |   Digit     | Transformations | Weight  | Leftover
+        //     ----------------------------------------------------
+        //     | base cell   | AB-A            |  7^1    | A
+        //     ----------------------------------------------------
+        //     | direction 1 | AB              |  7^1    |
+        //     | direction 2 | A               |  7^0    | A
+        //     | direction 3 | 1               |  7^0    |
+        //
+        // A couple of things to notice:
+        // - We can only cancel pairs of transformations (AB or BA), so
+        //   directions with an odd number of transformations (e.g. AB-A) are
+        //   left with a leftover transformation to apply after the main loop.
+        // - For class III resolution, the first direction is unpaired, so we
+        //   need to process it after the end of the loop.
+        let dirs_offset = h3o_bit::direction_offset(resolution.into());
+        let mut dirs = (bits & 0x1fffffffffff) >> dirs_offset;
+        let mut even = ZERO;
+        let mut odd = ZERO;
+        let mut weight = 1;
+
+        // Main loop: applies pairs of transformations.
+        for _ in 0..u8::from(resolution) / 2 {
+            let dir = Direction::new_unchecked((dirs & 0b111) as u8);
+            even += dir.coordinate() * weight;
+            dirs >>= 3;
+
+            let dir = Direction::new_unchecked((dirs & 0b111) as u8);
+            odd += dir.coordinate() * weight;
+            dirs >>= 3;
+
+            weight *= 7;
+        }
+
+        // Epilogue:
+        // - Apply transformation to the "unpaired" direction (class III only).
+        // - Apply transformation to the base cell.
+        // - Apply the last round of transformations to the odd directions.
+        if resolution.is_class3() {
+            let dir = Direction::new_unchecked((dirs & 0b111) as u8);
+            even += dir.coordinate() * weight;
+            odd += fijk.coord * weight;
+            odd = odd.down_aperture7::<{ CCW }>();
+        } else {
+            even += fijk.coord * weight;
+            odd = odd.down_aperture7::<{ CW }>();
+        }
+
+        // Sum both parts and normalize only once.
+        fijk.coord = (odd + even).normalize();
 
         (fijk, possible_overage)
     }
@@ -524,7 +591,7 @@ impl FaceIJK {
         // If res is Class III we need to add a CW aperture 7 to get to
         // icosahedral Class II.
         let (verts, adjusted_resolution) = if resolution.is_class3() {
-            self.coord = self.coord.down_aperture7::<{ CW }>();
+            self.coord = self.coord.down_aperture7::<{ CW }>().normalize();
             (&VERTS_CIII, ExtendedResolution::down(resolution))
         } else {
             (&VERTS_CII, resolution.into())
@@ -565,11 +632,11 @@ fn directions_bits_from_ijk(
         let last_center = if res.is_class3() {
             // Rotate CCW.
             ijk = ijk.up_aperture7::<{ CCW }>();
-            ijk.down_aperture7::<{ CCW }>()
+            ijk.down_aperture7::<{ CCW }>().normalize()
         } else {
             // Rotate CW.
             ijk = ijk.up_aperture7::<{ CW }>();
-            ijk.down_aperture7::<{ CW }>()
+            ijk.down_aperture7::<{ CW }>().normalize()
         };
 
         let diff = (last_ijk - last_center).normalize();
@@ -996,3 +1063,7 @@ const FACE_IJK_BASE_CELLS: [[[[Rotation; 3]; 3]; 3]; NUM_ICOSA_FACES] = [
         ]
     ]
 ];
+
+#[cfg(test)]
+#[path = "./faceijk_tests.rs"]
+mod tests;

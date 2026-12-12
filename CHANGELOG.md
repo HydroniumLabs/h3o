@@ -17,6 +17,9 @@ Possible sections are:
 ### Changed
 
 - Speed up floating-point code on `wasm32` (`fma` and `round`).
+- Speed up CellIndex-to-FaceIJK conversion, which makes `cellToLatLng` up to
+  1.7x faster (other functions also benefits from this, such as
+  `directedEdgeToBoundary` and `cellToBoundary`.
 
 ### Fixed
 

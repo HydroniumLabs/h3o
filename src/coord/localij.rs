@@ -206,11 +206,11 @@ pub fn checked_directions_bits_from_ijk(
         let last_center = if res.is_class3() {
             // Rotate CCW.
             ijk = ijk.checked_up_aperture7::<{ CCW }>()?;
-            ijk.down_aperture7::<{ CCW }>()
+            ijk.down_aperture7::<{ CCW }>().normalize()
         } else {
             // Rotate CW.
             ijk = ijk.checked_up_aperture7::<{ CW }>()?;
-            ijk.down_aperture7::<{ CW }>()
+            ijk.down_aperture7::<{ CW }>().normalize()
         };
 
         let diff = (last_ijk - last_center).normalize();

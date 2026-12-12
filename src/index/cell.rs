@@ -1801,10 +1801,10 @@ impl CellIndex {
                 // SAFETY: `res` always is range thanks to loop bound.
                 offset = if res.is_class3() {
                     // rotate CCW.
-                    offset.down_aperture7::<CCW>()
+                    offset.down_aperture7::<CCW>().normalize()
                 } else {
                     // rotate CW.
-                    offset.down_aperture7::<CW>()
+                    offset.down_aperture7::<CW>().normalize()
                 };
             }
 
@@ -1915,7 +1915,7 @@ impl From<CellIndex> for FaceIJK {
 
         // If we're in Class III, drop into the next finer Class II grid.
         let class2_res = if resolution.is_class3() {
-            fijk.coord = fijk.coord.down_aperture7::<{ CW }>();
+            fijk.coord = fijk.coord.down_aperture7::<{ CW }>().normalize();
             ExtendedResolution::down(resolution)
         } else {
             resolution.into()
