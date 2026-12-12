@@ -744,9 +744,14 @@ impl CellIndex {
             {
                 for res in Resolution::range(Resolution::Zero, resolution) {
                     let parent = cell.parent(res).expect("parent exists");
-                    let count =
+                    // On 32-bit targets a coarse parent can have more
+                    // children than `usize` can count (7^12 > u32::MAX):
+                    // such a set can't be in memory, so it can't be complete.
+                    let Ok(count) =
                         usize::try_from(parent.children_count(resolution))
-                            .expect("child overflow");
+                    else {
+                        continue;
+                    };
                     let expected = compute_last_sibling(cell, res);
 
                     if cursor.peek_at(count - 1) == Some(&expected) {

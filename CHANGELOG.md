@@ -14,6 +14,11 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Fixed
+
+- `CellIndex::compact` no longer panics on 32-bit targets for cells at resolution
+  12 and above.
+
 ## [0.11.2] - 2026-12-12
 
 ### Changed
