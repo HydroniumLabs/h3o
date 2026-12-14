@@ -17,6 +17,7 @@ Possible sections are:
 ### Changed
 
 - Speed up floating-point code on `wasm32` (`fma` and `round`).
+- `LatLng::to_cell` reads cell directions 4 at a time from a table (18-39% faster from resolution 8)
 
 ### Fixed
 
