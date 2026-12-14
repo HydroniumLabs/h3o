@@ -549,8 +549,8 @@ impl FaceIJK {
 /// should match the IJK of the base cell in the coordinate system of the
 /// current base cell.
 ///
-/// Four directions are read at a time from `STEPS` (see `aperture7_step`), and
-/// the remaining coarsest ones (`resolution % 4`) one at a time.
+/// Four directions are read at a time from `STEPS` (see `aperture7_step`),
+/// then two at a time from `PAIRS`, and the coarsest one, if any, alone.
 ///
 /// Returns the adjusted `IJK` coordinates.
 #[expect(
@@ -580,13 +580,25 @@ fn directions_bits_from_ijk(
         res -= 4;
     }
 
-    while res >= 1 {
-        let (parent_i, parent_j, direction) =
-            aperture7_step(a, b, res % 2 == 1);
+    if res >= 2 {
+        // `rem_euclid` is in [0; 7), so the index is in [0; 49).
+        #[expect(clippy::cast_sign_loss, reason = "rem_euclid is positive")]
+        let index = (7 * a.rem_euclid(7) + b.rem_euclid(7)) as usize;
+        let step = PAIRS[usize::from(res % 2)][index];
+        let offset = h3o_bit::direction_offset(res);
+        *bits = (*bits & !(0x3f << offset))
+            | (u64::from(step.directions) << offset);
+        // Exact: the two steps scale the coordinates by 7.
+        a = (a - i32::from(step.offset_i)) / 7;
+        b = (b - i32::from(step.offset_j)) / 7;
+        res -= 2;
+    }
+
+    if res == 1 {
+        let (parent_i, parent_j, direction) = aperture7_step(a, b, true);
         *bits = h3o_bit::set_direction(*bits, res, direction);
         a = parent_i;
         b = parent_j;
-        res -= 1;
     }
 
     CoordIJK::new(a, b, 0).normalize()
@@ -623,10 +635,10 @@ const fn aperture7_step(i: i32, j: i32, ccw: bool) -> (i32, i32, u8) {
     (parent_i, parent_j, direction as u8)
 }
 
-/// Four directions and what they add to the `IJ` coordinates.
+/// Four (or two) directions and what they add to the `IJ` coordinates.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Step {
-    /// The four directions, as in a cell index: the finest in the low bits.
+    /// The directions, as in a cell index: the finest in the low bits.
     directions: u16,
     /// What the directions add, at the finest resolution.
     offset_i: i8,
@@ -647,27 +659,35 @@ struct Step {
 ///
 /// `STEPS[1]` is for a Class III finest resolution, `STEPS[0]` for Class II:
 /// 2 × 2401 entries of 4 bytes, built at compile time.
-static STEPS: [[Step; 2401]; 2] = build_steps();
+static STEPS: [[Step; 2401]; 2] = build_steps(4, 49);
 
+/// Two directions at once, as `STEPS` does four: they depend only on
+/// `(i mod 7, j mod 7)`. 2 × 49 entries of 4 bytes, built at compile time.
+static PAIRS: [[Step; 49]; 2] = build_steps(2, 7);
+
+/// The table of `levels` directions at once, for coordinates modulo
+/// `modulus` (`7^(levels / 2)`), with `LEN = modulus²` entries per class.
 #[expect(clippy::cast_possible_truncation, reason = "offsets are in [-32; 32]")]
 #[expect(clippy::cast_sign_loss, reason = "loop indices are positive")]
-#[expect(clippy::large_stack_arrays, reason = "evaluated at compile time")]
-const fn build_steps() -> [[Step; 2401]; 2] {
+const fn build_steps<const LEN: usize>(
+    levels: u16,
+    modulus: i32,
+) -> [[Step; LEN]; 2] {
     let mut steps = [[Step {
         directions: 0,
         offset_i: 0,
         offset_j: 0,
-    }; 2401]; 2];
+    }; LEN]; 2];
     let mut class3 = 0;
     while class3 < 2 {
         let mut row = 0;
-        while row < 49 {
+        while row < modulus {
             let mut col = 0;
-            while col < 49 {
+            while col < modulus {
                 let (mut coord_i, mut coord_j) = (row, col);
                 let mut directions = 0;
                 let mut step = 0;
-                while step < 4 {
+                while step < levels {
                     // Resolutions alternate: Class III rotates CCW.
                     let ccw = (step % 2 == 0) == (class3 == 1);
                     let (parent_i, parent_j, direction) =
@@ -677,10 +697,10 @@ const fn build_steps() -> [[Step; 2401]; 2] {
                     coord_j = parent_j;
                     step += 1;
                 }
-                steps[class3][(49 * row + col) as usize] = Step {
+                steps[class3][(modulus * row + col) as usize] = Step {
                     directions,
-                    offset_i: (row - 49 * coord_i) as i8,
-                    offset_j: (col - 49 * coord_j) as i8,
+                    offset_i: (row - modulus * coord_i) as i8,
+                    offset_j: (col - modulus * coord_j) as i8,
                 };
                 col += 1;
             }

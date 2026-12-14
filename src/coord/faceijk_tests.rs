@@ -99,20 +99,33 @@ fn round_seventh_matches_float_rounding() {
     }
 }
 
-// `STEPS` is built at compile time: build it again at run time, and check
-// that each entry's offset brings its class back to a multiple of 49.
+// `STEPS` and `PAIRS` are built at compile time: build them again at run
+// time, and check that each entry's offset brings its class back to a multiple
+// of the modulus.
 #[test]
 fn steps_are_consistent() {
-    let steps = build_steps();
+    let steps = build_steps(4, 49);
     assert_eq!(steps, STEPS, "same table at compile time and run time");
+    check_table(&steps, 49, 0x1000);
 
-    for table in &steps {
+    let pairs = build_steps(2, 7);
+    assert_eq!(pairs, PAIRS, "same table at compile time and run time");
+    check_table(&pairs, 7, 0x40);
+}
+
+fn check_table<const LEN: usize>(
+    steps: &[[Step; LEN]; 2],
+    modulus: i32,
+    bound: u16,
+) {
+    for table in steps {
         for (index, step) in table.iter().enumerate() {
-            let index = i32::try_from(index).expect("index below 2401");
-            let (i, j) = (index / 49, index % 49);
-            assert_eq!((i - i32::from(step.offset_i)) % 49, 0, "class {index}");
-            assert_eq!((j - i32::from(step.offset_j)) % 49, 0, "class {index}");
-            assert!(step.directions < 0x1000, "12 bits in class {index}");
+            let index = i32::try_from(index).expect("small index");
+            let (i, j) = (index / modulus, index % modulus);
+            let (oi, oj) = (i32::from(step.offset_i), i32::from(step.offset_j));
+            assert_eq!((i - oi) % modulus, 0, "class {index}");
+            assert_eq!((j - oj) % modulus, 0, "class {index}");
+            assert!(step.directions < bound, "direction bits in {index}");
         }
     }
 }
