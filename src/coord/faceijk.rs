@@ -624,7 +624,7 @@ const fn aperture7_step(i: i32, j: i32, ccw: bool) -> (i32, i32, u8) {
 }
 
 /// Four directions and what they add to the `IJ` coordinates.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Step {
     /// The four directions, as in a cell index: the finest in the low bits.
     directions: u16,

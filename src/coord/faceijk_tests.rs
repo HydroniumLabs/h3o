@@ -98,3 +98,21 @@ fn round_seventh_matches_float_rounding() {
         assert_eq!(round_seventh(n), expected, "round({n} / 7)");
     }
 }
+
+// `STEPS` is built at compile time: build it again at run time, and check
+// that each entry's offset brings its class back to a multiple of 49.
+#[test]
+fn steps_are_consistent() {
+    let steps = build_steps();
+    assert_eq!(steps, STEPS, "same table at compile time and run time");
+
+    for table in &steps {
+        for (index, step) in table.iter().enumerate() {
+            let index = i32::try_from(index).expect("index below 2401");
+            let (i, j) = (index / 49, index % 49);
+            assert_eq!((i - i32::from(step.offset_i)) % 49, 0, "class {index}");
+            assert_eq!((j - i32::from(step.offset_j)) % 49, 0, "class {index}");
+            assert!(step.directions < 0x1000, "12 bits in class {index}");
+        }
+    }
+}
