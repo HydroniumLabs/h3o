@@ -1,7 +1,7 @@
 use super::*;
 use crate::{CellIndex, LatLng, Resolution};
 use float_eq::assert_float_eq;
-use std::f64::consts::FRAC_PI_2;
+use std::f64::consts::{FRAC_PI_2, PI};
 
 const EPSILON_RADS2: f64 = 1e-14; // Tolerance, in radian².
 const EPSILON_KM2: f64 = 1e-6; // Tolerance, in km².
@@ -202,6 +202,58 @@ fn invalid_ring_empty() {
     let result = linear_ring_area(ring);
 
     assert_float_eq!(result, expected, abs <= EPSILON_RADS2);
+}
+
+// A triangle across ±180° must have the same area as the same one across 0°.
+// Use a triangle instead of a rectangle because only one crossing edge instead
+// of two (no error cancellation possible).
+#[test]
+fn antimeridian_triangle() {
+    let lat = 0.5;
+    let h = 1e-7;
+    let antimeridian = &[
+        LatLng::from_radians(lat - h, PI - h).unwrap(),
+        LatLng::from_radians(lat - h, -PI + h).unwrap(),
+        LatLng::from_radians(lat + h, 3.0_f64.mul_add(h, -PI)).unwrap(),
+    ];
+    let prime = &[
+        LatLng::from_radians(lat - h, -h).unwrap(),
+        LatLng::from_radians(lat - h, h).unwrap(),
+        LatLng::from_radians(lat + h, 3. * h).unwrap(),
+    ];
+    let antimeridian_area = linear_ring_area(antimeridian);
+    let prime_area = linear_ring_area(prime);
+
+    assert_float_eq!(antimeridian_area, prime_area, abs <= 1e-6);
+}
+
+// Cells along ±180° must keep their area when their boundary is shifted 180° in
+// longitude (shifting around the polar axis can't change an area).
+#[test]
+fn cell_area_antimeridian_rotation() {
+    for res in Resolution::range(Resolution::Zero, Resolution::Fifteen) {
+        let mut lat: f64 = -89.;
+        while lat <= 89. {
+            let ll = LatLng::from_radians(lat.to_radians(), PI).unwrap();
+            let cell = ll.to_cell(res);
+            let area = cell.area_rads2();
+            let mut boundary =
+                cell.boundary().iter().copied().collect::<Vec<_>>();
+
+            for ll in &mut boundary {
+                let mut lng = ll.lng_radians() + PI;
+                if lng > PI {
+                    lng = 2.0_f64.mul_add(-PI, lng);
+                }
+                *ll = LatLng::from_radians(ll.lat_radians(), lng).unwrap();
+            }
+
+            let rotated_area = linear_ring_area(&boundary);
+            assert_float_eq!(area, rotated_area, abs <= 1e-6);
+
+            lat += 0.37;
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------

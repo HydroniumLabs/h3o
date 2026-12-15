@@ -1,6 +1,7 @@
 mod avg_edge_len;
 mod base_cell;
 mod boundary;
+mod cell_area_rads2;
 mod cell_index;
 mod directed_edge_index;
 mod direction;
