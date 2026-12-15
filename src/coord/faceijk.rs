@@ -141,20 +141,50 @@ impl FaceIJK {
         let possible_overage = base_cell.is_pentagon()
             || (resolution != Resolution::Zero || fijk.coord != ZERO);
 
-        for res in Resolution::range(Resolution::One, resolution) {
-            if res.is_class3() {
-                // Class III == rotate CCW.
-                fijk.coord = fijk.coord.down_aperture7::<{ CCW }>();
-            } else {
-                // Class II == rotate CW.
-                fijk.coord = fijk.coord.down_aperture7::<{ CW }>();
-            }
-
-            // SAFETY: loop upper bound is the index resolution.
-            let direction =
-                Direction::new_unchecked(bits::get_direction(bits, res));
-            fijk.coord = fijk.coord.neighbor(direction);
+        if resolution == Resolution::Zero {
+            return (fijk, possible_overage);
         }
+
+        // One step down is `v -> M * v + d`, where `M` is the aperture 7 matrix
+        // of the resolution (CCW for Class III, CW for Class II) and `d` the
+        // digit's unit vector. Modulo `(1, 1, 1)`, which normalizing removes,
+        // the two matrices commute and their product is 7 * identity.
+        //
+        // So what is added `n` steps before the end is scaled by `7^(n / 2)`
+        // and, if `n` is odd, by the matrix of `resolution`. Sum the even and
+        // odd steps apart, apply the matrix once and normalize once.
+        //
+        // No overflow: weights are at most 7^7.
+        let res = usize::from(resolution);
+        let is_ccw = resolution.is_class3();
+        let digits = bits >> (3 * (usize::from(h3o_bit::MAX_RESOLUTION) - res));
+        let home = [fijk.coord.i(), fijk.coord.j(), fijk.coord.k()];
+        let mut even = [0; 3];
+        let mut odd = [0; 3];
+        let mut weight = 1;
+        for pair in 0..res / 2 {
+            even =
+                add(even, digit_axes(digits >> (6 * pair)).map(|v| v * weight));
+            odd = add(
+                odd,
+                digit_axes(digits >> (6 * pair + 3)).map(|v| v * weight),
+            );
+            weight *= 7;
+        }
+        // The base cell's home coordinates come `res` steps before the end. If
+        // that's odd, the first digit is left over from the pairs.
+        let home = home.map(|v| v * weight);
+        if is_ccw {
+            even = add(
+                even,
+                digit_axes(digits >> (3 * (res - 1))).map(|v| v * weight),
+            );
+            odd = add(odd, home);
+        } else {
+            even = add(even, home);
+        }
+        let acc = add(even, aperture7(odd, is_ccw));
+        fijk.coord = CoordIJK::new(acc[0], acc[1], acc[2]).normalize();
 
         (fijk, possible_overage)
     }
@@ -583,6 +613,31 @@ fn directions_bits_from_ijk(
 
 // -----------------------------------------------------------------------------
 
+/// Returns the unit vector of the digit in the 3 lowest bits (one bit per axis).
+const fn digit_axes(bits: u64) -> [i32; 3] {
+    [
+        ((bits >> 2) & 1) as i32,
+        ((bits >> 1) & 1) as i32,
+        (bits & 1) as i32,
+    ]
+}
+
+/// `CoordIJK::down_aperture7`, without normalizing.
+const fn aperture7([i, j, k]: [i32; 3], is_ccw: bool) -> [i32; 3] {
+    if is_ccw {
+        [3 * i + j, 3 * j + k, i + 3 * k]
+    } else {
+        [3 * i + k, i + 3 * j, j + 3 * k]
+    }
+}
+
+/// Component-wise sum.
+const fn add(lhs: [i32; 3], rhs: [i32; 3]) -> [i32; 3] {
+    [lhs[0] + rhs[0], lhs[1] + rhs[1], lhs[2] + rhs[2]]
+}
+
+// -----------------------------------------------------------------------------
+
 /// Overage type.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum Overage {
@@ -996,3 +1051,7 @@ const FACE_IJK_BASE_CELLS: [[[[Rotation; 3]; 3]; 3]; NUM_ICOSA_FACES] = [
         ]
     ]
 ];
+
+#[cfg(test)]
+#[path = "./faceijk_tests.rs"]
+mod tests;
