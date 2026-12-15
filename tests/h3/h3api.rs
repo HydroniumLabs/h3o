@@ -54,11 +54,8 @@ pub fn cell_to_boundary(index: CellIndex) -> Boundary {
     }
 
     let mut boundary = Boundary::new();
-    for i in 0..(result.numVerts as usize) {
-        boundary.push(
-            LatLng::from_radians(result.verts[i].lat, result.verts[i].lng)
-                .expect("vertex coordinate"),
-        );
+    for vert in result.verts.iter().take(result.numVerts as usize) {
+        boundary.push(LatLng::from_radians(vert.lat, vert.lng).unwrap());
     }
 
     boundary
@@ -277,11 +274,8 @@ pub fn directed_edge_to_boundary(index: DirectedEdgeIndex) -> Boundary {
     }
 
     let mut boundary = Boundary::new();
-    for i in 0..(result.numVerts as usize) {
-        boundary.push(
-            LatLng::from_radians(result.verts[i].lat, result.verts[i].lng)
-                .expect("vertex coordinate"),
-        );
+    for vert in result.verts.iter().take(result.numVerts as usize) {
+        boundary.push(LatLng::from_radians(vert.lat, vert.lng).unwrap());
     }
 
     boundary
