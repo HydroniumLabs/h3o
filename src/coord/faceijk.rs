@@ -9,7 +9,7 @@
 //! R. Buckminster Fuller). The base cells, which make up resolution 0, are
 //! Class II.
 
-use super::{CoordIJK, SQRT3_2, Vec2d, Vec3d};
+use super::{CoordIJ, CoordIJK, SQRT3_2, Vec2d, Vec3d};
 use crate::{
     BaseCell, Boundary, CCW, CW, CellIndex, DEFAULT_CELL_INDEX, Direction,
     ExtendedResolution, Face, NUM_HEX_VERTS, NUM_ICOSA_FACES, NUM_PENT_VERTS,
@@ -549,6 +549,9 @@ impl FaceIJK {
 /// should match the IJK of the base cell in the coordinate system of the
 /// current base cell.
 ///
+/// Four directions are read at a time from `STEPS` (see `aperture7_step`),
+/// then two at a time from `PAIRS`, and the coarsest one, if any, alone.
+///
 /// Returns the adjusted `IJK` coordinates.
 #[expect(
     clippy::inline_always,
@@ -556,29 +559,156 @@ impl FaceIJK {
 )]
 #[inline(always)]
 fn directions_bits_from_ijk(
-    mut ijk: CoordIJK,
+    ijk: CoordIJK,
     bits: &mut u64,
     resolution: Resolution,
 ) -> CoordIJK {
-    for res in Resolution::range(Resolution::One, resolution).rev() {
-        let last_ijk = ijk;
-        let last_center = if res.is_class3() {
-            // Rotate CCW.
-            ijk = ijk.up_aperture7::<{ CCW }>();
-            ijk.down_aperture7::<{ CCW }>()
-        } else {
-            // Rotate CW.
-            ijk = ijk.up_aperture7::<{ CW }>();
-            ijk.down_aperture7::<{ CW }>()
-        };
+    let CoordIJ { i: mut a, j: mut b } = (&ijk).into();
+    let mut res = u8::from(resolution);
 
-        let diff = (last_ijk - last_center).normalize();
-        let direction = Direction::try_from(diff).expect("unit IJK coordinate");
-        // SAFETY: `res` is in [resolution; 1], thus valid.
-        *bits = bits::set_direction(*bits, direction.into(), res);
+    while res >= 4 {
+        // `rem_euclid` is in [0; 49), so the index is in [0; 2401).
+        #[expect(clippy::cast_sign_loss, reason = "rem_euclid is positive")]
+        let index = (49 * a.rem_euclid(49) + b.rem_euclid(49)) as usize;
+        let step = STEPS[usize::from(res % 2)][index];
+        let offset = h3o_bit::direction_offset(res);
+        *bits = (*bits & !(0xfff << offset))
+            | (u64::from(step.directions) << offset);
+        // Exact: the four steps scale the coordinates by 49.
+        a = (a - i32::from(step.offset_i)) / 49;
+        b = (b - i32::from(step.offset_j)) / 49;
+        res -= 4;
     }
 
-    ijk
+    if res >= 2 {
+        // `rem_euclid` is in [0; 7), so the index is in [0; 49).
+        #[expect(clippy::cast_sign_loss, reason = "rem_euclid is positive")]
+        let index = (7 * a.rem_euclid(7) + b.rem_euclid(7)) as usize;
+        let step = PAIRS[usize::from(res % 2)][index];
+        let offset = h3o_bit::direction_offset(res);
+        *bits = (*bits & !(0x3f << offset))
+            | (u64::from(step.directions) << offset);
+        // Exact: the two steps scale the coordinates by 7.
+        a = (a - i32::from(step.offset_i)) / 7;
+        b = (b - i32::from(step.offset_j)) / 7;
+        res -= 2;
+    }
+
+    if res == 1 {
+        let (parent_i, parent_j, direction) = aperture7_step(a, b, true);
+        *bits = h3o_bit::set_direction(*bits, res, direction);
+        a = parent_i;
+        b = parent_j;
+    }
+
+    CoordIJK::new(a, b, 0).normalize()
+}
+
+/// `round(n / 7)`, in integers: `n / 7` is never halfway between two integers.
+const fn round_seventh(n: i32) -> i32 {
+    (2 * n + 7).div_euclid(14)
+}
+
+/// One step up an aperture 7 grid, on `IJ` coordinates: the parent's `IJ`
+/// coordinates and the direction of the cell from it, as
+/// `CoordIJK::up_aperture7` and `CoordIJK::down_aperture7` compute them.
+#[expect(clippy::cast_sign_loss, reason = "direction is in [0; 6]")]
+#[expect(clippy::cast_possible_truncation, reason = "direction is in [0; 6]")]
+const fn aperture7_step(i: i32, j: i32, ccw: bool) -> (i32, i32, u8) {
+    let (parent_i, parent_j) = if ccw {
+        (round_seventh(3 * i - j), round_seventh(i + 2 * j))
+    } else {
+        (round_seventh(2 * i + j), round_seventh(3 * j - i))
+    };
+    // The parent's center, one resolution down.
+    let (center_i, center_j) = if ccw {
+        (2 * parent_i + parent_j, 3 * parent_j - parent_i)
+    } else {
+        (3 * parent_i - parent_j, parent_i + 2 * parent_j)
+    };
+    let (di, dj) = (i - center_i, j - center_j);
+    let min = if di < dj { di } else { dj };
+    let min = if min < 0 { min } else { 0 };
+    let direction = 4 * (di - min) + 2 * (dj - min) - min;
+    assert!(direction >= 0 && direction < 7, "unit IJK coordinate");
+
+    (parent_i, parent_j, direction as u8)
+}
+
+/// Four (or two) directions and what they add to the `IJ` coordinates.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Step {
+    /// The directions, as in a cell index: the finest in the low bits.
+    directions: u16,
+    /// What the directions add, at the finest resolution.
+    offset_i: i8,
+    offset_j: i8,
+}
+
+/// Four directions at once.
+///
+/// In `IJ` coordinates, one resolution down is a linear map of determinant 7
+/// (`CoordIJK::down_aperture7`), and two in a row, one Class III and one Class
+/// II, are exactly 7 times the identity: `(2i + j, 3j - i)` and
+/// `(3i - j, i + 2j)` multiply to `7I` in either order. Rounding to the parent
+/// commutes with integer shifts, so the direction at a resolution depends only
+/// on the coordinates modulo its lattice, which contains `7Z²`, and four
+/// directions depend only on `(i mod 49, j mod 49)`. The coordinates four
+/// resolutions up are then `((i - offset_i) / 49, (j - offset_j) / 49)`,
+/// exactly.
+///
+/// `STEPS[1]` is for a Class III finest resolution, `STEPS[0]` for Class II:
+/// 2 × 2401 entries of 4 bytes, built at compile time.
+static STEPS: [[Step; 2401]; 2] = build_steps(4, 49);
+
+/// Two directions at once, as `STEPS` does four: they depend only on
+/// `(i mod 7, j mod 7)`. 2 × 49 entries of 4 bytes, built at compile time.
+static PAIRS: [[Step; 49]; 2] = build_steps(2, 7);
+
+/// The table of `levels` directions at once, for coordinates modulo
+/// `modulus` (`7^(levels / 2)`), with `LEN = modulus²` entries per class.
+#[expect(clippy::cast_possible_truncation, reason = "offsets are in [-32; 32]")]
+#[expect(clippy::cast_sign_loss, reason = "loop indices are positive")]
+const fn build_steps<const LEN: usize>(
+    levels: u16,
+    modulus: i32,
+) -> [[Step; LEN]; 2] {
+    let mut steps = [[Step {
+        directions: 0,
+        offset_i: 0,
+        offset_j: 0,
+    }; LEN]; 2];
+    let mut class3 = 0;
+    while class3 < 2 {
+        let mut row = 0;
+        while row < modulus {
+            let mut col = 0;
+            while col < modulus {
+                let (mut coord_i, mut coord_j) = (row, col);
+                let mut directions = 0;
+                let mut step = 0;
+                while step < levels {
+                    // Resolutions alternate: Class III rotates CCW.
+                    let ccw = (step % 2 == 0) == (class3 == 1);
+                    let (parent_i, parent_j, direction) =
+                        aperture7_step(coord_i, coord_j, ccw);
+                    directions |= (direction as u16) << (3 * step);
+                    coord_i = parent_i;
+                    coord_j = parent_j;
+                    step += 1;
+                }
+                steps[class3][(modulus * row + col) as usize] = Step {
+                    directions,
+                    offset_i: (row - modulus * coord_i) as i8,
+                    offset_j: (col - modulus * coord_j) as i8,
+                };
+                col += 1;
+            }
+            row += 1;
+        }
+        class3 += 1;
+    }
+    steps
 }
 
 // -----------------------------------------------------------------------------
@@ -996,3 +1126,7 @@ const FACE_IJK_BASE_CELLS: [[[[Rotation; 3]; 3]; 3]; NUM_ICOSA_FACES] = [
         ]
     ]
 ];
+
+#[cfg(test)]
+#[path = "./faceijk_tests.rs"]
+mod tests;
