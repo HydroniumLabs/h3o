@@ -145,25 +145,45 @@ impl FaceIJK {
             return (fijk, possible_overage);
         }
 
-        // Walking down the digits is linear (see `DIGIT_IJK`): sum what the
-        // base cell and each digit add at `resolution`, then normalize once.
-        let table = &DIGIT_IJK[usize::from(resolution)];
-        let home = fijk.coord;
-        let mut acc = [0; 3];
-        for (axis, value) in [(4, home.i()), (2, home.j()), (1, home.k())] {
-            for (sum, unit) in acc.iter_mut().zip(table[0][axis]) {
-                *sum += value * unit;
-            }
+        // One step down is `v -> M * v + d`, where `M` is the aperture 7 matrix
+        // of the resolution (CCW for Class III, CW for Class II) and `d` the
+        // digit's unit vector. Modulo `(1, 1, 1)`, which normalizing removes,
+        // the two matrices commute and their product is 7 * identity.
+        //
+        // So what is added `n` steps before the end is scaled by `7^(n / 2)`
+        // and, if `n` is odd, by the matrix of `resolution`. Sum the even and
+        // odd steps apart, apply the matrix once and normalize once.
+        //
+        // No overflow: weights are at most 7^7.
+        let res = usize::from(resolution);
+        let is_ccw = resolution.is_class3();
+        let digits = bits >> (3 * (usize::from(h3o_bit::MAX_RESOLUTION) - res));
+        let home = [fijk.coord.i(), fijk.coord.j(), fijk.coord.k()];
+        let mut even = [0; 3];
+        let mut odd = [0; 3];
+        let mut weight = 1;
+        for pair in 0..res / 2 {
+            even =
+                add(even, digit_axes(digits >> (6 * pair)).map(|v| v * weight));
+            odd = add(
+                odd,
+                digit_axes(digits >> (6 * pair + 3)).map(|v| v * weight),
+            );
+            weight *= 7;
         }
-        // Every digit, unused ones included: those add nothing.
-        for (digit, row) in table.iter().enumerate().skip(1) {
-            let offset = 3 * (usize::from(h3o_bit::MAX_RESOLUTION) - digit);
-            let direction = usize::try_from((bits >> offset) & 0b111)
-                .expect("3-bit direction");
-            for (sum, delta) in acc.iter_mut().zip(row[direction]) {
-                *sum += delta;
-            }
+        // The base cell's home coordinates come `res` steps before the end. If
+        // that's odd, the first digit is left over from the pairs.
+        let home = home.map(|v| v * weight);
+        if is_ccw {
+            even = add(
+                even,
+                digit_axes(digits >> (3 * (res - 1))).map(|v| v * weight),
+            );
+            odd = add(odd, home);
+        } else {
+            even = add(even, home);
         }
+        let acc = add(even, aperture7(odd, is_ccw));
         fijk.coord = CoordIJK::new(acc[0], acc[1], acc[2]).normalize();
 
         (fijk, possible_overage)
@@ -593,64 +613,27 @@ fn directions_bits_from_ijk(
 
 // -----------------------------------------------------------------------------
 
-/// `DIGIT_IJK[n][r][d]`: what digit `d` at resolution `r` adds to the `IJK`
-/// coordinates of a cell at resolution `n`.
-///
-/// Going one resolution down is linear (`down_aperture7`), and so is moving to
-/// a neighbor, while normalizing only removes multiples of `(1, 1, 1)`, which
-/// both preserve. So the coordinates of a cell are the sum of what its base
-/// cell and each of its digits add, normalized once.
-///
-/// Row `r = 0` holds the unit axes `I` (4), `J` (2) and `K` (1) at resolution
-/// `n`, for the base cell's home coordinates. Digits past `n`, the center
-/// digit (0) and unused ones (7) add nothing.
-static DIGIT_IJK: [[[[i32; 3]; 8]; 16]; 16] = build_digit_ijk();
-
-#[expect(
-    clippy::large_stack_arrays,
-    reason = "only evaluated at compile time, into a static"
-)]
-#[expect(clippy::cast_sign_loss, reason = "safe because `d` is in [1; 6]")]
-const fn build_digit_ijk() -> [[[[i32; 3]; 8]; 16]; 16] {
-    let mut table = [[[[0; 3]; 8]; 16]; 16];
-    let mut n = 0;
-    while n < 16 {
-        let mut r = 0;
-        while r <= n {
-            let mut d = 1;
-            while d < 7 {
-                let mut ijk = [(d >> 2) & 1, (d >> 1) & 1, d & 1];
-                let mut res = r + 1;
-                while res <= n {
-                    // Class III == rotate CCW, Class II == rotate CW.
-                    ijk = const_down_aperture7(ijk, res % 2 == 1);
-                    res += 1;
-                }
-                table[n][r][d as usize] = ijk;
-                d += 1;
-            }
-            r += 1;
-        }
-        n += 1;
-    }
-    table
+/// Returns the unit vector of the digit in the 3 lowest bits (one bit per axis).
+const fn digit_axes(bits: u64) -> [i32; 3] {
+    [
+        ((bits >> 2) & 1) as i32,
+        ((bits >> 1) & 1) as i32,
+        (bits & 1) as i32,
+    ]
 }
 
-/// `CoordIJK::down_aperture7`, usable in constants.
-const fn const_down_aperture7([i, j, k]: [i32; 3], ccw: bool) -> [i32; 3] {
-    let ijk = if ccw {
+/// `CoordIJK::down_aperture7`, without normalizing.
+const fn aperture7([i, j, k]: [i32; 3], is_ccw: bool) -> [i32; 3] {
+    if is_ccw {
         [3 * i + j, 3 * j + k, i + 3 * k]
     } else {
         [3 * i + k, i + 3 * j, j + 3 * k]
-    };
-    let mut min = ijk[0];
-    if ijk[1] < min {
-        min = ijk[1];
     }
-    if ijk[2] < min {
-        min = ijk[2];
-    }
-    [ijk[0] - min, ijk[1] - min, ijk[2] - min]
+}
+
+/// Component-wise sum.
+const fn add(lhs: [i32; 3], rhs: [i32; 3]) -> [i32; 3] {
+    [lhs[0] + rhs[0], lhs[1] + rhs[1], lhs[2] + rhs[2]]
 }
 
 // -----------------------------------------------------------------------------

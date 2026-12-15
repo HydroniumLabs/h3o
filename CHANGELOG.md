@@ -18,7 +18,7 @@ Possible sections are:
 
 - Speed up floating-point code on `wasm32` (`fma` and `round`).
 - cell decoding no longer slows down with resolution: `LatLng::from(CellIndex)`
-  is up to 45% faster at res 15, edge boundaries up to 30%.
+  is up to 35% faster at res 15, edge boundaries up to 30%.
 
 ### Fixed
 
