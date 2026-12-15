@@ -17,6 +17,8 @@ Possible sections are:
 ### Changed
 
 - Speed up floating-point code on `wasm32` (`fma` and `round`).
+- faster cell centers and boundaries: the inverse gnomonic projection no
+  longer uses trigonometry.
 
 ### Fixed
 
