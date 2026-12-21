@@ -1,7 +1,6 @@
 use crate::{
     CellIndex, LatLng, Resolution,
     error::{InvalidGeometry, PlotterError},
-    index::GridPathCells,
 };
 use geo::{Line, ToRadians as _};
 
@@ -18,7 +17,7 @@ use geo::{Line, ToRadians as _};
 ///     (x: 2.334964762310932,  y: 48.870861968772914),
 /// ].lines())?;
 ///
-/// let cells = plotter.plot().collect::<Result<Vec<_>, _>>()?;
+/// let cells = plotter.plot().collect::<Vec<_>>();
 ///
 /// # Ok::<(), h3o::error::PlotterError>(())
 /// ```
@@ -26,7 +25,7 @@ use geo::{Line, ToRadians as _};
 pub struct Plotter {
     resolution: Resolution,
     convert_to_rads: bool,
-    paths: Vec<GridPathCells>,
+    paths: Vec<CellIndex>,
 }
 
 impl Plotter {
@@ -50,7 +49,7 @@ impl Plotter {
             .expect("valid end")
             .to_cell(self.resolution);
 
-        self.paths.push(GridPathCells::new(start, end)?);
+        self.paths.extend(start.grid_path_cells::<Vec<_>>(end)?);
 
         Ok(())
     }
@@ -73,14 +72,8 @@ impl Plotter {
     }
 
     /// Plot the hexagons along the lines.
-    ///
-    /// Note that this functions suffers from the same limitation as
-    /// [`grid_path_cells`](CellIndex::grid_path_cells).
-    pub fn plot(self) -> impl Iterator<Item = Result<CellIndex, PlotterError>> {
-        self.paths
-            .into_iter()
-            .flatten()
-            .map(|res| res.map_err(Into::into))
+    pub fn plot(self) -> impl Iterator<Item = CellIndex> {
+        self.paths.into_iter()
     }
 
     // Check that the line's coordinates are valid.

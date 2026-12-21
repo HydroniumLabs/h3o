@@ -1339,9 +1339,9 @@ impl CellIndex {
     ///
     /// # Errors
     ///
-    /// This function may fail to find the distance between two indexes, for
-    /// example if they are very far apart. It may also fail when finding
-    /// distances for indexes on opposite sides of a pentagon.
+    /// This function may fail to compute the path between two indexes, for
+    /// example if they are very far apart. It may also fail when computing
+    /// path for indexes on opposite sides of a pentagon.
     /// In such case, [`LocalIjError::Pentagon`] or [`LocalIjError::HexGrid`] is
     /// returned.
     ///
@@ -1355,15 +1355,19 @@ impl CellIndex {
     ///
     /// let src = CellIndex::try_from(0x8a1fb46622dffff)?;
     /// let dst = CellIndex::try_from(0x8a1fb46622d7fff)?;
-    /// let cells = src.grid_path_cells(dst)?.collect::<Result<Vec<_>, _>>()?;
+    /// let cells = src.grid_path_cells::<Vec<_>>(dst)?;
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn grid_path_cells(
-        self,
-        to: Self,
-    ) -> Result<impl Iterator<Item = Result<Self, LocalIjError>>, LocalIjError>
+    pub fn grid_path_cells<T>(self, to: Self) -> Result<T, LocalIjError>
+    where
+        T: FromIterator<Self>,
     {
         GridPathCells::new(self, to)
+            .and_then(Iterator::collect::<Result<T, _>>)
+            .or_else(|_| {
+                GridPathCells::new(to, self)
+                    .and_then(|iter| iter.rev().collect::<Result<T, _>>())
+            })
     }
 
     /// Returns whether or not the provided cell index is a neighbor of the

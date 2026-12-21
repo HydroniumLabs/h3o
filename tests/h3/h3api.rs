@@ -645,26 +645,6 @@ pub fn grid_distance(src: CellIndex, dst: CellIndex) -> Option<i32> {
     (res == 0).then(|| i32::try_from(out).expect("distance overflow"))
 }
 
-/// Expose `gridPathCells`.
-pub fn grid_path_cells(
-    src: CellIndex,
-    dst: CellIndex,
-) -> Option<Vec<CellIndex>> {
-    let size = usize::try_from(grid_path_cells_size(src, dst)?)
-        .expect("path too long");
-    let mut out = vec![0; size];
-
-    let res = unsafe {
-        h3ron_h3_sys::gridPathCells(src.into(), dst.into(), out.as_mut_ptr())
-    };
-
-    (res == 0).then(|| {
-        out.into_iter()
-            .map(|cell| CellIndex::try_from(cell).expect("cell index"))
-            .collect()
-    })
-}
-
 /// Expose `gridPathCellsSize`.
 pub fn grid_path_cells_size(src: CellIndex, dst: CellIndex) -> Option<i32> {
     let mut out = 0;

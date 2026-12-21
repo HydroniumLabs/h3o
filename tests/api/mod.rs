@@ -10,6 +10,7 @@ mod face;
 mod face_set;
 #[cfg(feature = "geo")]
 mod geom;
+mod grid_path_cells;
 mod index_mode;
 mod latlng;
 mod latlng_indexer;

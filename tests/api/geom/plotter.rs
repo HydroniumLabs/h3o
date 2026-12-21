@@ -64,11 +64,7 @@ fn plot() {
     let mut plotter = PlotterBuilder::new(Resolution::Ten).build();
     plotter.add(line_degs()).expect("failed to add line");
 
-    let result = plotter
-        .plot()
-        .collect::<Result<Vec<_>, _>>()
-        .expect("failed to plot")
-        .len();
+    let result = plotter.plot().collect::<Vec<_>>().len();
 
     assert_eq!(result, 2423);
 }

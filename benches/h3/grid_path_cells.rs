@@ -19,9 +19,8 @@ pub fn bench(c: &mut Criterion) {
             |b, (src, dst)| {
                 b.iter(|| {
                     black_box(src)
-                        .grid_path_cells(black_box(*dst))
+                        .grid_path_cells::<Vec<_>>(black_box(*dst))
                         .expect("iter")
-                        .for_each(drop)
                 })
             },
         );
@@ -29,10 +28,10 @@ pub fn bench(c: &mut Criterion) {
             BenchmarkId::new("h3", res),
             &(src, dst),
             |b, (src, dst)| {
-                let mut out = vec![0; size as usize];
                 let src = u64::from(*src);
                 let dst = u64::from(*dst);
                 b.iter(|| unsafe {
+                    let mut out = vec![0; size as usize];
                     h3ron_h3_sys::gridPathCells(src, dst, out.as_mut_ptr())
                 })
             },

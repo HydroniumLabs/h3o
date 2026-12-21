@@ -20,6 +20,10 @@ Possible sections are:
 - Speed up CellIndex-to-FaceIJK conversion, which makes `cellToLatLng` up to
   1.7x faster (other functions also benefits from this, such as
   `directedEdgeToBoundary` and `cellToBoundary`.
+- Make `grid_path_cells` more robust (but it's still not infaillible), but as a
+  side-effect it can no longer return an iterator
+    - it ripples to `Plotter::plot` which is now infaillible (because `add` is
+      no longer lazy)
 
 ### Fixed
 

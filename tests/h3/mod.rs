@@ -42,7 +42,6 @@ mod grid_disk_distances_unsafe;
 mod grid_disk_unsafe;
 mod grid_disks_unsafe;
 mod grid_distance;
-mod grid_path_cells;
 mod grid_path_cells_size;
 mod grid_ring_unsafe;
 mod h3_to_string;

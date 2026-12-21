@@ -8,20 +8,20 @@ use core::{cmp::max, iter::FusedIterator};
 /// Iterator over a children cell index at a given resolution.
 #[derive(Debug, Clone)]
 pub struct GridPathCells {
-    /// Starting cell .
+    // Starting cell .
     anchor: CellIndex,
-    /// Starting coordinate.
+    // Starting coordinate.
     start: CoordCube,
-    // Path length.
-    distance: i32,
     // Current position in the path.
     n: i32,
+    // Last position in the path.
+    back: i32,
 
-    /// Translation offset for the i component.
+    // Translation offset for the i component.
     i_step: f64,
-    /// Translation offset for the j component.
+    // Translation offset for the j component.
     j_step: f64,
-    /// Translation offset for the k component.
+    // Translation offset for the k component.
     k_step: f64,
 }
 
@@ -54,8 +54,8 @@ impl GridPathCells {
         Ok(Self {
             anchor,
             start,
-            distance,
             n: 0,
+            back: distance,
             i_step,
             j_step,
             k_step,
@@ -67,7 +67,7 @@ impl Iterator for GridPathCells {
     type Item = Result<CellIndex, LocalIjError>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        (self.n <= self.distance).then(|| {
+        (self.n <= self.back).then(|| {
             let coord = self.start.translate((
                 self.i_step * f64::from(self.n),
                 self.j_step * f64::from(self.n),
@@ -85,9 +85,29 @@ impl Iterator for GridPathCells {
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let count = usize::try_from(max(self.distance - self.n, 0))
+        let count = usize::try_from(max(self.back - self.n + 1, 0))
             .unwrap_or(usize::MAX);
         (count, Some(count))
+    }
+}
+
+impl DoubleEndedIterator for GridPathCells {
+    fn next_back(&mut self) -> Option<Self::Item> {
+        (self.n <= self.back).then(|| {
+            let coord = self.start.translate((
+                self.i_step * f64::from(self.back),
+                self.j_step * f64::from(self.back),
+                self.k_step * f64::from(self.back),
+            ));
+            self.back -= 1;
+
+            // Convert cube -> ijk -> h3 index
+            let local_ijk = LocalIJK {
+                anchor: self.anchor,
+                coord: CoordIJK::from(coord),
+            };
+            CellIndex::try_from(local_ijk)
+        })
     }
 }
 
