@@ -14,6 +14,8 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+## [0.12.0] - 2026-12-22
+
 ### Changed
 
 - Speed up floating-point code on `wasm32` (`fma` and `round`).
