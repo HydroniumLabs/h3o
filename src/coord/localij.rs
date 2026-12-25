@@ -91,7 +91,7 @@ impl TryFrom<LocalIJK> for CellIndex {
             let mut pentagon_rotations = 0;
             if origin_on_pent {
                 let leading_direction = bits::first_axe(value.anchor.into())
-                    .map_or_else(|| 0, NonZeroU8::get);
+                    .map_or(0, NonZeroU8::get);
                 pentagon_rotations = PENTAGON_ROTATIONS_REVERSE
                     [usize::from(leading_direction)][usize::from(dir)];
                 assert_ne!(pentagon_rotations, 0xff);
@@ -130,7 +130,7 @@ impl TryFrom<LocalIJK> for CellIndex {
                 bits = bits::rotate60::<CCW>(bits, base_cell_rotations.into());
 
                 let leading_direction = usize::from(
-                    bits::first_axe(bits).map_or_else(|| 0, NonZeroU8::get),
+                    bits::first_axe(bits).map_or(0, NonZeroU8::get),
                 );
                 let pentagon_rotations = if fixed_base_cell.is_polar_pentagon()
                 {
@@ -154,12 +154,10 @@ impl TryFrom<LocalIJK> for CellIndex {
             }
         } else if origin_on_pent && index_on_pent {
             let origin_leading_dir = usize::from(
-                bits::first_axe(value.anchor.into())
-                    .map_or_else(|| 0, NonZeroU8::get),
+                bits::first_axe(value.anchor.into()).map_or(0, NonZeroU8::get),
             );
-            let index_leading_dir = usize::from(
-                bits::first_axe(bits).map_or_else(|| 0, NonZeroU8::get),
-            );
+            let index_leading_dir =
+                usize::from(bits::first_axe(bits).map_or(0, NonZeroU8::get));
 
             let rotations = PENTAGON_ROTATIONS_REVERSE[origin_leading_dir]
                 [index_leading_dir];

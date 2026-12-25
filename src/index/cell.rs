@@ -1772,16 +1772,16 @@ impl CellIndex {
             debug_assert!(!(origin_on_pent && index_on_pent));
 
             let (pentagon_rotations, direction_rotations) = if origin_on_pent {
-                let leading_dir = bits::first_axe(origin.into())
-                    .map_or_else(|| 0, NonZeroU8::get);
+                let leading_dir =
+                    bits::first_axe(origin.into()).map_or(0, NonZeroU8::get);
                 validate_direction(leading_dir, dir.into())?;
 
                 let rotations = PENTAGON_ROTATIONS[usize::from(leading_dir)]
                     [usize::from(dir)];
                 (rotations, rotations)
             } else if index_on_pent {
-                let leading_dir = bits::first_axe(self.into())
-                    .map_or_else(|| 0, NonZeroU8::get);
+                let leading_dir =
+                    bits::first_axe(self.into()).map_or(0, NonZeroU8::get);
                 validate_direction(leading_dir, rev_dir.into())?;
 
                 (
@@ -1823,10 +1823,10 @@ impl CellIndex {
             // same base cell.
             debug_assert_eq!(base_cell, origin_base_cell);
 
-            let origin_leading_dir = bits::first_axe(origin.into())
-                .map_or_else(|| 0, NonZeroU8::get);
+            let origin_leading_dir =
+                bits::first_axe(origin.into()).map_or(0, NonZeroU8::get);
             let index_leading_dir =
-                bits::first_axe(self.into()).map_or_else(|| 0, NonZeroU8::get);
+                bits::first_axe(self.into()).map_or(0, NonZeroU8::get);
             validate_direction(origin_leading_dir, index_leading_dir)?;
 
             let rotations = PENTAGON_ROTATIONS[usize::from(origin_leading_dir)]
