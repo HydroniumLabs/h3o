@@ -103,6 +103,7 @@
 //! | `directedEdgeToCells`        | [`DirectedEdgeIndex::cells`]       |
 //! | `originToDirectedEdges`      | [`CellIndex::edges`]               |
 //! | `directedEdgeToBoundary`     | [`DirectedEdgeIndex::boundary`]    |
+//! | `edgeToVertexes`             | [`DirectedEdgeIndex::vertexes`]    |
 //!
 //! ### Vertex functions
 //!

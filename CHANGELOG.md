@@ -14,6 +14,10 @@ Possible sections are:
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Added
+
+- `DirectedEdgeIndex::vertexes` (`edgeToVertexes` in H3)
+
 ## [0.12.0] - 2026-12-22
 
 ### Changed

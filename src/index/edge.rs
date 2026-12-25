@@ -1,7 +1,7 @@
 use super::{IndexMode, bits};
 use crate::{
-    Boundary, CellIndex, Direction, EARTH_RADIUS_KM, coord::FaceIJK, error,
-    grid,
+    Boundary, CellIndex, Direction, EARTH_RADIUS_KM, NUM_HEX_VERTS,
+    NUM_PENT_VERTS, Vertex, VertexIndex, coord::FaceIJK, error, grid,
 };
 use core::{cmp::Ordering, fmt, num::NonZeroU64, str::FromStr};
 
@@ -192,6 +192,39 @@ impl DirectedEdgeIndex {
     #[must_use]
     pub fn cells(self) -> (CellIndex, CellIndex) {
         (self.origin(), self.destination())
+    }
+
+    /// Returns the start and end vertexes of a directed edge.
+    ///
+    /// The vertexes are ordered according to the right-hand rule: the start
+    /// vertex is the first topological vertex of the edge's origin cell in the
+    /// edge's direction, and the end vertex is the next vertex in CCW order.
+    #[must_use]
+    pub fn vertexes(self) -> (VertexIndex, VertexIndex) {
+        let origin = self.origin();
+
+        // Get the first (start) vertex number for the edge's direction
+        let direction = Direction::from(self.edge());
+
+        // Get the start vertex for the edge.
+        let start_vertex = direction.vertex(origin);
+
+        // The second (end) vertex is the next one in CCW order
+        let num_verts = if origin.is_pentagon() {
+            NUM_PENT_VERTS
+        } else {
+            NUM_HEX_VERTS
+        };
+        // SAFETY: value is in range thanks to the modulo.
+        let end_vertex =
+            Vertex::new_unchecked((u8::from(start_vertex) + 1) % num_verts);
+
+        // XXX: `CellIndex::vertex` only fails if an invalid vertex is passed
+        // => cannot happen here since we modulo with the righ number.
+        let start = origin.vertex(start_vertex).expect("valid start vertex");
+        let end = origin.vertex(end_vertex).expect("valid end vertex");
+
+        (start, end)
     }
 
     /// Returns the coordinates defining the directed edge.

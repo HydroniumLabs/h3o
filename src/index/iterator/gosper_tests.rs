@@ -292,22 +292,12 @@ fn assert_iterator_properties(index: CellIndex, child_resolution: Resolution) {
 }
 
 // Check that edge_a's last vertex matches edge_b's first vertex, i.e. the edges
-// connect end-to-start. Tolerance is relative to the shorter edge length to
-// handle varying resolutions.
-//
-// TODO: Replace floating-point distance check with exact vertex comparison once
-// an `edgeToVertexes` function exists.
+// connect end-to-start.
 fn assert_edge_connect(edge_a: DirectedEdgeIndex, edge_b: DirectedEdgeIndex) {
-    let len_a = edge_a.length_rads();
-    let len_b = edge_b.length_rads();
-    let tolerance = len_a.min(len_b) / 1000.0;
+    let (_start_a, end_a) = edge_a.vertexes();
+    let (start_b, _end_b) = edge_b.vertexes();
 
-    let end_a = edge_a.boundary().last().copied().unwrap();
-    let start_b = edge_b.boundary().first().copied().unwrap();
-
-    let distance = end_a.distance_rads(start_b);
-
-    assert!(distance < tolerance);
+    assert_eq!(end_a, start_b);
 }
 
 // Assert that the Gosper iterator produces the expected edges.
